@@ -50,6 +50,7 @@ public partial class SettingsWindow : Window
         IntervalLabel.Foreground = palette.PrimaryText;
         OffsetLabel.Foreground = palette.PrimaryText;
         OffsetValueText.Foreground = palette.PrimaryText;
+        AllMonitorsCheckBox.Foreground = palette.PrimaryText;
         AutostartCheckBox.Foreground = palette.PrimaryText;
         SearchStatusText.Foreground = palette.SecondaryText;
         HintText.Foreground = palette.SecondaryText;
@@ -90,6 +91,7 @@ public partial class SettingsWindow : Window
 
         OffsetSlider.Value = Math.Clamp(_settings.OffsetX, OffsetSlider.Minimum, OffsetSlider.Maximum);
         OffsetValueText.Text = $"{(int)Math.Round(_settings.OffsetX)}";
+        AllMonitorsCheckBox.IsChecked = _settings.ShowOnAllMonitors;
         AutostartCheckBox.IsChecked = AutostartService.IsEnabled();
 
         _suppressControlEvents = false;
@@ -432,6 +434,15 @@ public partial class SettingsWindow : Window
         SettingsChanged?.Invoke(_settings);
     }
 
+    private void AllMonitorsCheckBox_Click(object sender, RoutedEventArgs e)
+    {
+        if (_suppressControlEvents)
+            return;
+
+        _settings.ShowOnAllMonitors = AllMonitorsCheckBox.IsChecked == true;
+        SettingsChanged?.Invoke(_settings);
+    }
+
     private void AutostartCheckBox_Click(object sender, RoutedEventArgs e)
     {
         AutostartService.SetEnabled(AutostartCheckBox.IsChecked == true);
@@ -444,6 +455,7 @@ public partial class SettingsWindow : Window
         SelectedCity = source.SelectedCity.Clone(),
         SavedCities = source.SavedCities.Select(c => c.Clone()).ToList(),
         RefreshIntervalMinutes = source.RefreshIntervalMinutes,
-        OffsetX = source.OffsetX
+        OffsetX = source.OffsetX,
+        ShowOnAllMonitors = source.ShowOnAllMonitors
     };
 }

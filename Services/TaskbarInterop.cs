@@ -21,6 +21,15 @@ internal static class TaskbarInterop
     private const uint GW_HWNDPREV = 3;
     private const uint MONITOR_DEFAULTTONEAREST = 2;
 
+    private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+    public readonly record struct TaskbarInfo(
+        IntPtr Hwnd,
+        bool IsPrimary,
+        RECT Rect,
+        double DpiScale,
+        bool IsVisible);
+
     [StructLayout(LayoutKind.Sequential)]
     public struct RECT
     {
@@ -44,6 +53,10 @@ internal static class TaskbarInterop
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     public static extern IntPtr FindWindow(string? lpClassName, string? lpWindowName);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
 
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -119,6 +132,38 @@ internal static class TaskbarInterop
         style |= WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
         style &= ~WS_EX_APPWINDOW;
         SetWindowLongPtrCompat(hwnd, GWL_EXSTYLE, new IntPtr(style));
+    }
+
+    public static List<TaskbarInfo> GetAllTaskbars()
+    {
+        var result = new List<TaskbarInfo>();
+        var classBuilder = new StringBuilder(64);
+
+        EnumWindows((hwnd, _) =>
+        {
+            classBuilder.Clear();
+            var len = GetClassName(hwnd, classBuilder, classBuilder.Capacity);
+            if (len <= 0)
+                return true;
+
+            var className = classBuilder.ToString();
+            var isPrimary = className == "Shell_TrayWnd";
+            var isSecondary = className == "Shell_SecondaryTrayWnd";
+            if (!isPrimary && !isSecondary)
+                return true;
+
+            if (!GetWindowRect(hwnd, out var rect))
+                return true;
+
+            var dpi = GetDpiForWindow(hwnd);
+            var dpiScale = dpi > 0 ? dpi / 96.0 : 1.0;
+            var isVisible = IsWindowVisible(hwnd) && rect.Width > 0 && rect.Height > 0;
+            result.Add(new TaskbarInfo(hwnd, isPrimary, rect, dpiScale, isVisible));
+            return true;
+        }, IntPtr.Zero);
+
+        result.Sort((a, b) => b.IsPrimary.CompareTo(a.IsPrimary));
+        return result;
     }
 
     public static bool TryGetPrimaryTaskbarState(out IntPtr taskbarHwnd, out RECT taskbarRect, out double dpiScale, out bool isVisible)

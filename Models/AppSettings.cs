@@ -6,6 +6,7 @@ public sealed class AppSettings
     public List<CityInfo> SavedCities { get; set; } = [CreateMinsk(), CreateBaranovichi(), CreatePolacak()];
     public int RefreshIntervalMinutes { get; set; } = 30;
     public double OffsetX { get; set; } = 10;
+    public bool ShowOnAllMonitors { get; set; } = true;
 
     public static CityInfo CreateMinsk() => new()
     {

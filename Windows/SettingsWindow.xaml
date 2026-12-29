@@ -3,9 +3,9 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Settings — Taskbar Clock &amp; Weather"
         Width="440"
-        Height="560"
+        Height="590"
         MinWidth="400"
-        MinHeight="480"
+        MinHeight="510"
         WindowStartupLocation="CenterScreen"
         ResizeMode="CanMinimize"
         UseLayoutRounding="True"
@@ -156,6 +156,12 @@
                                    Typography.NumeralAlignment="Tabular" />
                     </StackPanel>
                 </Grid>
+
+                <CheckBox x:Name="AllMonitorsCheckBox"
+                          Content="Show on all monitors"
+                          FontSize="12.5"
+                          Margin="0,0,0,8"
+                          Click="AllMonitorsCheckBox_Click" />
 
                 <CheckBox x:Name="AutostartCheckBox"
                           Content="Start with Windows"

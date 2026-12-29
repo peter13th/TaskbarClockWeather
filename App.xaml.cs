@@ -1,7 +1,6 @@
 using System.Threading;
 using System.Windows;
 using TaskbarClockWeather.Services;
-using TaskbarClockWeather.Windows;
 
 namespace TaskbarClockWeather;
 
@@ -9,7 +8,7 @@ public partial class App : Application
 {
     private const string MutexName = @"Local\TaskbarClockWeather_SingleInstance";
     private Mutex? _singleInstanceMutex;
-    private TaskbarWidgetWindow? _widgetWindow;
+    private WidgetManager? _widgetManager;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -25,12 +24,13 @@ public partial class App : Application
         var settingsService = new SettingsService();
         var weatherService = new WeatherService();
 
-        _widgetWindow = new TaskbarWidgetWindow(settingsService, weatherService);
-        _widgetWindow.Show();
+        _widgetManager = new WidgetManager(settingsService, weatherService);
+        _widgetManager.Start();
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _widgetManager?.Dispose();
         _singleInstanceMutex?.ReleaseMutex();
         _singleInstanceMutex?.Dispose();
         base.OnExit(e);
