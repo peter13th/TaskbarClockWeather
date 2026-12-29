@@ -1,0 +1,91 @@
+<Window x:Class="TaskbarClockWeather.Windows.TaskbarWidgetWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:TaskbarClockWeather.Controls"
+        Title="Taskbar Clock &amp; Weather"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        Topmost="True"
+        SizeToContent="Width"
+        Height="40"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display"
+        TextOptions.TextRenderingMode="ClearType">
+
+    <Border x:Name="PillBorder"
+            CornerRadius="6"
+            Padding="10,2,12,2"
+            Background="Transparent"
+            Cursor="Hand"
+            VerticalAlignment="Stretch"
+            MouseEnter="PillBorder_MouseEnter"
+            MouseLeave="PillBorder_MouseLeave"
+            MouseLeftButtonDown="PillBorder_MouseLeftButtonDown"
+            MouseLeftButtonUp="PillBorder_MouseLeftButtonUp"
+            MouseRightButtonUp="PillBorder_MouseRightButtonUp">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <!-- City Time (24h, HH:mm) -->
+            <TextBlock x:Name="TimeText"
+                       Text="00:00"
+                       FontFamily="Segoe UI Variable Display, Segoe UI"
+                       FontSize="17"
+                       FontWeight="SemiBold"
+                       VerticalAlignment="Center"
+                       Typography.NumeralAlignment="Tabular" />
+
+            <!-- Vertical Divider -->
+            <Border x:Name="DividerBorder"
+                    Width="1"
+                    Height="20"
+                    Margin="9,0"
+                    VerticalAlignment="Center" />
+
+            <!-- Weather Icon -->
+            <controls:WeatherIconView x:Name="WeatherIcon"
+                                      IconKind="Cloudy"
+                                      IconSize="22"
+                                      VerticalAlignment="Center" />
+
+            <!-- Temp · City / Description -->
+            <StackPanel Margin="7,0,0,0"
+                        VerticalAlignment="Center"
+                        Orientation="Vertical">
+                <TextBlock x:Name="PrimaryWeatherText"
+                           Text="—°C · Mensk"
+                           FontFamily="Segoe UI Variable Text, Segoe UI"
+                           FontSize="12"
+                           FontWeight="SemiBold"
+                           LineHeight="14"
+                           LineStackingStrategy="BlockLineHeight"
+                           MaxWidth="190"
+                           TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="SecondaryWeatherText"
+                           Text="Loading..."
+                           FontFamily="Segoe UI Variable Text, Segoe UI"
+                           FontSize="11"
+                           LineHeight="13"
+                           LineStackingStrategy="BlockLineHeight"
+                           MaxWidth="190"
+                           TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+        </StackPanel>
+
+        <Border.ContextMenu>
+            <ContextMenu x:Name="WidgetContextMenu" Opened="WidgetContextMenu_Opened">
+                <MenuItem Header="Settings" Click="SettingsMenuItem_Click" />
+                <MenuItem Header="Refresh weather" Click="RefreshMenuItem_Click" />
+                <MenuItem x:Name="AutostartMenuItem"
+                          Header="Start with Windows"
+                          IsCheckable="True"
+                          Click="AutostartMenuItem_Click" />
+                <Separator />
+                <MenuItem Header="Exit" Click="ExitMenuItem_Click" />
+            </ContextMenu>
+        </Border.ContextMenu>
+    </Border>
+</Window>

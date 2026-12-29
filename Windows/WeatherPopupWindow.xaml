@@ -1,0 +1,215 @@
+<Window x:Class="TaskbarClockWeather.Windows.WeatherPopupWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:TaskbarClockWeather.Controls"
+        Title="Weather &amp; Cities"
+        Width="348"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        Topmost="True"
+        SizeToContent="Height"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        PreviewKeyDown="Window_PreviewKeyDown">
+
+    <Window.Resources>
+        <Style x:Key="IconButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="6">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#26808080" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#3D808080" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Border x:Name="RootBorder"
+            Margin="8"
+            CornerRadius="12"
+            BorderThickness="1"
+            Padding="14">
+        <Border.Effect>
+            <DropShadowEffect x:Name="ShadowEffect"
+                              BlurRadius="18"
+                              ShadowDepth="4"
+                              Opacity="0.45" />
+        </Border.Effect>
+
+        <StackPanel>
+            <!-- Header: City + Time + Actions -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0">
+                    <TextBlock x:Name="CityNameText"
+                               Text="Mensk"
+                               FontFamily="Segoe UI Variable Display, Segoe UI"
+                               FontSize="17"
+                               FontWeight="SemiBold"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="CityMetaText"
+                               Text="Belarus"
+                               FontSize="11.5"
+                               Margin="0,1,0,0"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="ClockDateText"
+                               Text="00:00 · Tue, Dec 29"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               Margin="0,4,0,0"
+                               Typography.NumeralAlignment="Tabular" />
+                </StackPanel>
+
+                <Button x:Name="RefreshButton"
+                        Grid.Column="1"
+                        Style="{StaticResource IconButtonStyle}"
+                        Content="↻"
+                        FontSize="15"
+                        ToolTip="Refresh weather"
+                        VerticalAlignment="Top"
+                        Margin="4,0,2,0"
+                        Click="RefreshButton_Click" />
+
+                <Button x:Name="SettingsButton"
+                        Grid.Column="2"
+                        Style="{StaticResource IconButtonStyle}"
+                        Content="⚙"
+                        FontSize="14"
+                        ToolTip="Settings"
+                        VerticalAlignment="Top"
+                        Click="SettingsButton_Click" />
+            </Grid>
+
+            <!-- Current Weather Card -->
+            <Border x:Name="CurrentCard"
+                    CornerRadius="10"
+                    Padding="12,10"
+                    Margin="0,12,0,0">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <controls:WeatherIconView x:Name="BigWeatherIcon"
+                                                  IconKind="Cloudy"
+                                                  IconSize="48"
+                                                  VerticalAlignment="Center" />
+
+                        <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock x:Name="TempText"
+                                           Text="—°C"
+                                           FontFamily="Segoe UI Variable Display, Segoe UI"
+                                           FontSize="30"
+                                           FontWeight="SemiBold"
+                                           VerticalAlignment="Bottom" />
+                                <TextBlock x:Name="DescriptionText"
+                                           Text="Loading..."
+                                           FontSize="12.5"
+                                           Margin="10,0,0,6"
+                                           VerticalAlignment="Bottom"
+                                           TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Details row -->
+                    <UniformGrid Columns="3" Margin="0,10,0,0">
+                        <StackPanel>
+                            <TextBlock x:Name="FeelsLabel" Text="Feels like" FontSize="10.5" />
+                            <TextBlock x:Name="FeelsValue" Text="—" FontSize="12.5" FontWeight="SemiBold" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock x:Name="WindLabel" Text="Wind" FontSize="10.5" />
+                            <TextBlock x:Name="WindValue" Text="—" FontSize="12.5" FontWeight="SemiBold" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock x:Name="HumidityLabel" Text="Humidity" FontSize="10.5" />
+                            <TextBlock x:Name="HumidityValue" Text="—" FontSize="12.5" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </UniformGrid>
+
+                    <TextBlock x:Name="StatusText"
+                               FontSize="10.5"
+                               Margin="0,8,0,0"
+                               Visibility="Collapsed" />
+                </StackPanel>
+            </Border>
+
+            <!-- 5-Day Forecast -->
+            <Border x:Name="ForecastCard"
+                    CornerRadius="10"
+                    Padding="8,8"
+                    Margin="0,10,0,0">
+                <UniformGrid x:Name="ForecastGrid" Columns="5" />
+            </Border>
+
+            <!-- Quick City Switcher -->
+            <TextBlock x:Name="SavedCitiesHeader"
+                       Text="Cities"
+                       FontSize="11.5"
+                       FontWeight="SemiBold"
+                       Margin="2,12,0,6" />
+
+            <WrapPanel x:Name="SavedCitiesPanel" Margin="0,0,0,8" />
+
+            <!-- Quick Search Input -->
+            <Grid>
+                <TextBox x:Name="SearchBox"
+                         Padding="9,6"
+                         FontSize="12.5"
+                         BorderThickness="1"
+                         TextChanged="SearchBox_TextChanged" />
+                <TextBlock x:Name="SearchPlaceholder"
+                           Text="Search and add a city..."
+                           IsHitTestVisible="False"
+                           Margin="10,0,0,0"
+                           VerticalAlignment="Center"
+                           FontSize="12.5" />
+            </Grid>
+
+            <TextBlock x:Name="SearchStatusText"
+                       FontSize="11"
+                       Margin="2,5,0,0"
+                       Visibility="Collapsed" />
+
+            <Border x:Name="SearchResultsBorder"
+                    CornerRadius="8"
+                    Margin="0,6,0,0"
+                    Visibility="Collapsed"
+                    MaxHeight="168">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="SearchResultsPanel" />
+                </ScrollViewer>
+            </Border>
+        </StackPanel>
+    </Border>
+</Window>

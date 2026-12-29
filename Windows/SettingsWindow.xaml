@@ -1,0 +1,182 @@
+<Window x:Class="TaskbarClockWeather.Windows.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Settings — Taskbar Clock &amp; Weather"
+        Width="440"
+        Height="560"
+        MinWidth="400"
+        MinHeight="480"
+        WindowStartupLocation="CenterScreen"
+        ResizeMode="CanMinimize"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True">
+
+    <Grid x:Name="RootGrid" Margin="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Search section -->
+        <StackPanel Grid.Row="0">
+            <TextBlock x:Name="SearchSectionTitle"
+                       Text="Add or switch city"
+                       FontSize="14"
+                       FontWeight="SemiBold"
+                       Margin="0,0,0,8" />
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBox x:Name="SearchBox"
+                         Grid.Column="0"
+                         Padding="10,7"
+                         FontSize="13"
+                         BorderThickness="1"
+                         KeyDown="SearchBox_KeyDown" />
+
+                <Button x:Name="SearchButton"
+                        Grid.Column="1"
+                        Content="Search"
+                        Padding="14,7"
+                        Margin="8,0,0,0"
+                        FontSize="13"
+                        Cursor="Hand"
+                        Click="SearchButton_Click" />
+            </Grid>
+
+            <TextBlock x:Name="SearchStatusText"
+                       FontSize="11.5"
+                       Margin="0,6,0,0"
+                       Visibility="Collapsed" />
+        </StackPanel>
+
+        <!-- Search results -->
+        <Border x:Name="SearchResultsCard"
+                Grid.Row="1"
+                CornerRadius="8"
+                BorderThickness="1"
+                Margin="0,8,0,0"
+                Padding="4"
+                MaxHeight="135"
+                Visibility="Collapsed">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="SearchResultsPanel" />
+            </ScrollViewer>
+        </Border>
+
+        <!-- Saved cities -->
+        <Grid Grid.Row="2" Margin="0,16,0,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <TextBlock x:Name="SavedSectionTitle"
+                       Grid.Row="0"
+                       Text="Saved cities"
+                       FontSize="14"
+                       FontWeight="SemiBold"
+                       Margin="0,0,0,8" />
+
+            <Border x:Name="SavedCard"
+                    Grid.Row="1"
+                    CornerRadius="8"
+                    BorderThickness="1"
+                    Padding="4">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="SavedCitiesPanel" />
+                </ScrollViewer>
+            </Border>
+        </Grid>
+
+        <!-- General settings -->
+        <Border x:Name="GeneralCard"
+                Grid.Row="3"
+                CornerRadius="8"
+                BorderThickness="1"
+                Padding="12"
+                Margin="0,16,0,0">
+            <StackPanel>
+                <TextBlock x:Name="GeneralSectionTitle"
+                           Text="General"
+                           FontSize="13.5"
+                           FontWeight="SemiBold"
+                           Margin="0,0,0,10" />
+
+                <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="IntervalLabel"
+                               Text="Weather refresh interval:"
+                               FontSize="12.5"
+                               VerticalAlignment="Center" />
+                    <ComboBox x:Name="IntervalComboBox"
+                              Grid.Column="1"
+                              Width="120"
+                              SelectionChanged="IntervalComboBox_SelectionChanged">
+                        <ComboBoxItem Content="15 minutes" Tag="15" />
+                        <ComboBoxItem Content="30 minutes" Tag="30" />
+                        <ComboBoxItem Content="60 minutes" Tag="60" />
+                    </ComboBox>
+                </Grid>
+
+                <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="OffsetLabel"
+                               Text="Taskbar left offset (px):"
+                               FontSize="12.5"
+                               VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Slider x:Name="OffsetSlider"
+                                Width="105"
+                                Minimum="0"
+                                Maximum="300"
+                                TickFrequency="2"
+                                IsSnapToTickEnabled="True"
+                                VerticalAlignment="Center"
+                                ValueChanged="OffsetSlider_ValueChanged" />
+                        <TextBlock x:Name="OffsetValueText"
+                                   Text="10"
+                                   Width="32"
+                                   TextAlignment="Right"
+                                   FontSize="12.5"
+                                   VerticalAlignment="Center"
+                                   Typography.NumeralAlignment="Tabular" />
+                    </StackPanel>
+                </Grid>
+
+                <CheckBox x:Name="AutostartCheckBox"
+                          Content="Start with Windows"
+                          FontSize="12.5"
+                          Click="AutostartCheckBox_Click" />
+            </StackPanel>
+        </Border>
+
+        <!-- Footer -->
+        <Grid Grid.Row="4" Margin="0,14,0,0">
+            <TextBlock x:Name="HintText"
+                       Text="Changes are saved automatically"
+                       FontSize="11.5"
+                       VerticalAlignment="Center" />
+            <Button x:Name="CloseButton"
+                    Content="Done"
+                    HorizontalAlignment="Right"
+                    Padding="20,7"
+                    FontSize="13"
+                    Cursor="Hand"
+                    Click="CloseButton_Click" />
+        </Grid>
+    </Grid>
+</Window>
