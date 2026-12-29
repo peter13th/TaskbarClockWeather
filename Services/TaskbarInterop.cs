@@ -7,9 +7,35 @@ namespace TaskbarClockWeather.Services;
 internal static class TaskbarInterop
 {
     public const int GWL_EXSTYLE = -20;
+    public const uint WS_CHILD = 0x40000000;
+    public const uint WS_POPUP = 0x80000000;
+    public const uint WS_VISIBLE = 0x10000000;
+    public const uint WS_CLIPSIBLINGS = 0x04000000;
     public const int WS_EX_TOOLWINDOW = 0x00000080;
     public const int WS_EX_NOACTIVATE = 0x08000000;
     public const int WS_EX_APPWINDOW = 0x00040000;
+    public const uint WS_EX_LAYERED = 0x00080000;
+    public const uint WS_EX_TOPMOST = 0x00000008;
+
+    public const int SW_HIDE = 0;
+    public const int SW_SHOWNOACTIVATE = 4;
+
+    public const uint WM_MOUSEMOVE = 0x0200;
+    public const uint WM_MOUSELEAVE = 0x02A3;
+    public const uint WM_LBUTTONDOWN = 0x0201;
+    public const uint WM_LBUTTONUP = 0x0202;
+    public const uint WM_RBUTTONUP = 0x0205;
+    public const uint WM_NCHITTEST = 0x0084;
+    public static readonly IntPtr HTCLIENT = new(1);
+
+    public const uint TME_LEAVE = 0x00000002;
+    public static readonly IntPtr IDC_HAND = new(32649);
+
+    public const uint ULW_ALPHA = 0x00000002;
+    public const byte AC_SRC_OVER = 0x00;
+    public const byte AC_SRC_ALPHA = 0x01;
+    public const uint BI_RGB = 0;
+    public const uint DIB_RGB_COLORS = 0;
 
     public static readonly IntPtr HWND_TOP = IntPtr.Zero;
     public static readonly IntPtr HWND_TOPMOST = new(-1);
@@ -67,7 +93,81 @@ internal static class TaskbarInterop
         uint dwEventThread,
         uint dwmsEventTime);
 
+    public delegate IntPtr WndProcDelegate(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
     private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct POINT
+    {
+        public int X;
+        public int Y;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct SIZE
+    {
+        public int cx;
+        public int cy;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 1)]
+    public struct BLENDFUNCTION
+    {
+        public byte BlendOp;
+        public byte BlendFlags;
+        public byte SourceConstantAlpha;
+        public byte AlphaFormat;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct BITMAPINFOHEADER
+    {
+        public uint biSize;
+        public int biWidth;
+        public int biHeight;
+        public ushort biPlanes;
+        public ushort biBitCount;
+        public uint biCompression;
+        public uint biSizeImage;
+        public int biXPelsPerMeter;
+        public int biYPelsPerMeter;
+        public uint biClrUsed;
+        public uint biClrImportant;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct BITMAPINFO
+    {
+        public BITMAPINFOHEADER bmiHeader;
+        public uint bmiColors;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    public struct WNDCLASSEX
+    {
+        public uint cbSize;
+        public uint style;
+        public WndProcDelegate lpfnWndProc;
+        public int cbClsExtra;
+        public int cbWndExtra;
+        public IntPtr hInstance;
+        public IntPtr hIcon;
+        public IntPtr hCursor;
+        public IntPtr hbrBackground;
+        public string? lpszMenuName;
+        public string lpszClassName;
+        public IntPtr hIconSm;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct TRACKMOUSEEVENT
+    {
+        public uint cbSize;
+        public uint dwFlags;
+        public IntPtr hwndTrack;
+        public uint dwHoverTime;
+    }
 
     public readonly record struct TaskbarInfo(
         IntPtr Hwnd,
@@ -99,6 +199,13 @@ internal static class TaskbarInterop
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     public static extern IntPtr FindWindow(string? lpClassName, string? lpWindowName);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern IntPtr FindWindowEx(
+        IntPtr hWndParent,
+        IntPtr hWndChildAfter,
+        string? lpszClass,
+        string? lpszWindow);
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -182,6 +289,94 @@ internal static class TaskbarInterop
         out int pvAttribute,
         int cbAttribute);
 
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern ushort RegisterClassEx(ref WNDCLASSEX lpwcx);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern IntPtr CreateWindowEx(
+        uint dwExStyle,
+        string lpClassName,
+        string lpWindowName,
+        uint dwStyle,
+        int x,
+        int y,
+        int nWidth,
+        int nHeight,
+        IntPtr hWndParent,
+        IntPtr hMenu,
+        IntPtr hInstance,
+        IntPtr lpParam);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool DestroyWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern IntPtr DefWindowProc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool IsWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    public static extern IntPtr GetModuleHandle(string? lpModuleName);
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr LoadCursor(IntPtr hInstance, IntPtr lpCursorName);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool TrackMouseEvent(ref TRACKMOUSEEVENT lpEventTrack);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool UpdateLayeredWindow(
+        IntPtr hwnd,
+        IntPtr hdcDst,
+        ref POINT pptDst,
+        ref SIZE psize,
+        IntPtr hdcSrc,
+        ref POINT pptSrc,
+        uint crKey,
+        ref BLENDFUNCTION pblend,
+        uint dwFlags);
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetDC(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    public static extern int ReleaseDC(IntPtr hWnd, IntPtr hDC);
+
+    [DllImport("gdi32.dll")]
+    public static extern IntPtr CreateCompatibleDC(IntPtr hdc);
+
+    [DllImport("gdi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool DeleteDC(IntPtr hdc);
+
+    [DllImport("gdi32.dll")]
+    public static extern IntPtr CreateDIBSection(
+        IntPtr hdc,
+        ref BITMAPINFO pbmi,
+        uint usage,
+        out IntPtr ppvBits,
+        IntPtr hSection,
+        uint offset);
+
+    [DllImport("gdi32.dll")]
+    public static extern IntPtr SelectObject(IntPtr hdc, IntPtr hgdiobj);
+
+    [DllImport("gdi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool DeleteObject(IntPtr hObject);
+
+    public static IntPtr GetWindowPrev(IntPtr hwnd) =>
+        hwnd == IntPtr.Zero ? IntPtr.Zero : GetWindow(hwnd, GW_HWNDPREV);
+
     private static bool IsWindowCloaked(IntPtr hwnd)
     {
         try
@@ -217,33 +412,33 @@ internal static class TaskbarInterop
     public static List<TaskbarInfo> GetAllTaskbars()
     {
         var result = new List<TaskbarInfo>();
-        var classBuilder = new StringBuilder(64);
 
-        EnumWindows((hwnd, _) =>
+        var primary = FindWindow("Shell_TrayWnd", null);
+        if (primary != IntPtr.Zero && TryCreateTaskbarInfo(primary, isPrimary: true, out var primaryInfo))
+            result.Add(primaryInfo);
+
+        var secondary = IntPtr.Zero;
+        var guard = 0;
+        while ((secondary = FindWindowEx(IntPtr.Zero, secondary, "Shell_SecondaryTrayWnd", null)) != IntPtr.Zero && guard++ < 16)
         {
-            classBuilder.Clear();
-            var len = GetClassName(hwnd, classBuilder, classBuilder.Capacity);
-            if (len <= 0)
-                return true;
+            if (TryCreateTaskbarInfo(secondary, isPrimary: false, out var secInfo))
+                result.Add(secInfo);
+        }
 
-            var className = classBuilder.ToString();
-            var isPrimary = className == "Shell_TrayWnd";
-            var isSecondary = className == "Shell_SecondaryTrayWnd";
-            if (!isPrimary && !isSecondary)
-                return true;
-
-            if (!GetWindowRect(hwnd, out var rect))
-                return true;
-
-            var dpi = GetDpiForWindow(hwnd);
-            var dpiScale = dpi > 0 ? dpi / 96.0 : 1.0;
-            var isVisible = IsWindowVisible(hwnd) && rect.Width > 0 && rect.Height > 0;
-            result.Add(new TaskbarInfo(hwnd, isPrimary, rect, dpiScale, isVisible));
-            return true;
-        }, IntPtr.Zero);
-
-        result.Sort((a, b) => b.IsPrimary.CompareTo(a.IsPrimary));
         return result;
+    }
+
+    private static bool TryCreateTaskbarInfo(IntPtr hwnd, bool isPrimary, out TaskbarInfo info)
+    {
+        info = default;
+        if (!GetWindowRect(hwnd, out var rect))
+            return false;
+
+        var dpi = GetDpiForWindow(hwnd);
+        var dpiScale = dpi > 0 ? dpi / 96.0 : 1.0;
+        var isVisible = IsWindowVisible(hwnd) && rect.Width > 0 && rect.Height > 0;
+        info = new TaskbarInfo(hwnd, isPrimary, rect, dpiScale, isVisible);
+        return true;
     }
 
     public static bool TryGetPrimaryTaskbarState(out IntPtr taskbarHwnd, out RECT taskbarRect, out double dpiScale, out bool isVisible)

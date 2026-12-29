@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using TaskbarClockWeather.Models;
@@ -13,10 +15,14 @@ public sealed class WidgetManager : IDisposable
     private readonly WeatherService _weatherService;
     private readonly uint _currentProcessId;
 
-    private readonly Dictionary<IntPtr, TaskbarWidgetWindow> _widgets = [];
+    private readonly Dictionary<IntPtr, TaskbarChildHost> _widgets = [];
     private readonly DispatcherTimer _clockTimer;
     private readonly DispatcherTimer _weatherTimer;
     private readonly DispatcherTimer _syncTimer;
+
+    private readonly Window _menuHostWindow;
+    private readonly ContextMenu _contextMenu;
+    private readonly MenuItem _autostartMenuItem;
 
     private AppSettings _settings;
     private WeatherSnapshot? _currentWeather;
@@ -31,7 +37,7 @@ public sealed class WidgetManager : IDisposable
     private bool _disposed;
 
     private WeatherPopupWindow? _popupWindow;
-    private TaskbarWidgetWindow? _popupOwnerWidget;
+    private TaskbarChildHost? _popupOwnerWidget;
     private SettingsWindow? _settingsWindow;
 
     public WidgetManager(SettingsService settingsService, WeatherService weatherService)
@@ -43,6 +49,44 @@ public sealed class WidgetManager : IDisposable
         _settings = _settingsService.Load();
         _isLightTheme = ThemeService.IsSystemLightTheme();
         _palette = ThemeService.GetPalette(_isLightTheme);
+
+        _menuHostWindow = new Window
+        {
+            Width = 1,
+            Height = 1,
+            Left = -32000,
+            Top = -32000,
+            WindowStyle = WindowStyle.None,
+            ShowInTaskbar = false,
+            ShowActivated = false,
+            AllowsTransparency = true,
+            Opacity = 0
+        };
+        _menuHostWindow.Show();
+
+        _autostartMenuItem = new MenuItem { Header = "Start with Windows", IsCheckable = true };
+        _autostartMenuItem.Click += (_, _) =>
+        {
+            AutostartService.SetEnabled(_autostartMenuItem.IsChecked);
+            _settingsWindow?.SyncFromSettings(_settings);
+        };
+
+        var settingsItem = new MenuItem { Header = "Settings" };
+        settingsItem.Click += (_, _) => OpenSettingsWindow();
+
+        var refreshItem = new MenuItem { Header = "Refresh weather" };
+        refreshItem.Click += async (_, _) => await RefreshWeatherAsync();
+
+        var exitItem = new MenuItem { Header = "Exit" };
+        exitItem.Click += (_, _) => Application.Current.Shutdown();
+
+        _contextMenu = new ContextMenu();
+        _contextMenu.Items.Add(settingsItem);
+        _contextMenu.Items.Add(refreshItem);
+        _contextMenu.Items.Add(_autostartMenuItem);
+        _contextMenu.Items.Add(new Separator());
+        _contextMenu.Items.Add(exitItem);
+        _contextMenu.Opened += (_, _) => _autostartMenuItem.IsChecked = AutostartService.IsEnabled();
 
         _clockTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _clockTimer.Tick += (_, _) => OnClockTick();
@@ -139,7 +183,11 @@ public sealed class WidgetManager : IDisposable
 
         var activeHandles = new HashSet<IntPtr>(activeList.Select(tb => tb.Hwnd));
 
-        var staleHandles = _widgets.Keys.Where(hwnd => !activeHandles.Contains(hwnd)).ToList();
+        var staleHandles = _widgets
+            .Where(kvp => !activeHandles.Contains(kvp.Key) || !kvp.Value.IsAlive)
+            .Select(kvp => kvp.Key)
+            .ToList();
+
         foreach (var staleHwnd in staleHandles)
         {
             var widget = _widgets[staleHwnd];
@@ -151,16 +199,20 @@ public sealed class WidgetManager : IDisposable
                 _popupOwnerWidget = null;
             }
 
-            widget.Close();
+            widget.Dispose();
         }
 
         foreach (var tb in activeList)
         {
             if (!_widgets.TryGetValue(tb.Hwnd, out var widget))
             {
-                widget = CreateWidgetWindow(tb);
+                widget = CreateWidgetHost(tb);
+                if (!widget.IsAlive)
+                {
+                    widget.Dispose();
+                    continue;
+                }
                 _widgets[tb.Hwnd] = widget;
-                widget.Show();
             }
 
             var isFullscreen = TaskbarInterop.IsFullscreenAppActiveOnTaskbarMonitor(tb.Hwnd, _currentProcessId);
@@ -168,22 +220,24 @@ public sealed class WidgetManager : IDisposable
         }
     }
 
-    private TaskbarWidgetWindow CreateWidgetWindow(TaskbarInterop.TaskbarInfo tb)
+    private TaskbarChildHost CreateWidgetHost(TaskbarInterop.TaskbarInfo tb)
     {
-        var widget = new TaskbarWidgetWindow(_palette, tb);
-        widget.UpdateDisplay(_settings, _currentWeather, _isRefreshing, _lastErrorText);
+        var host = new TaskbarChildHost(_palette, tb, _settings.OffsetX);
+        host.UpdateDisplay(_settings, _currentWeather, _isRefreshing, _lastErrorText);
+        host.LeftClicked += source => OpenPopupForWidget(source);
+        host.RightClicked += _ => ShowContextMenu();
+        return host;
+    }
 
-        widget.LeftClicked += source => OpenPopupForWidget(source);
-        widget.SettingsRequested += OpenSettingsWindow;
-        widget.RefreshRequested += async () => await RefreshWeatherAsync();
-        widget.AutostartToggled += enabled =>
-        {
-            AutostartService.SetEnabled(enabled);
-            _settingsWindow?.SyncFromSettings(_settings);
-        };
-        widget.ExitRequested += () => Application.Current.Shutdown();
+    private void ShowContextMenu()
+    {
+        var menuHwnd = new WindowInteropHelper(_menuHostWindow).Handle;
+        if (menuHwnd != IntPtr.Zero)
+            TaskbarInterop.SetForegroundWindow(menuHwnd);
 
-        return widget;
+        _autostartMenuItem.IsChecked = AutostartService.IsEnabled();
+        _contextMenu.Placement = PlacementMode.MousePoint;
+        _contextMenu.IsOpen = true;
     }
 
     private async Task RefreshWeatherAsync()
@@ -230,7 +284,7 @@ public sealed class WidgetManager : IDisposable
         }
     }
 
-    private void OpenPopupForWidget(TaskbarWidgetWindow sourceWidget)
+    private void OpenPopupForWidget(TaskbarChildHost sourceWidget)
     {
         if ((DateTime.UtcNow - _popupDeactivatedUtc).TotalMilliseconds < 250)
             return;
@@ -442,8 +496,9 @@ public sealed class WidgetManager : IDisposable
         _settingsWindow?.Close();
 
         foreach (var widget in _widgets.Values.ToList())
-            widget.Close();
+            widget.Dispose();
 
         _widgets.Clear();
+        _menuHostWindow.Close();
     }
 }
