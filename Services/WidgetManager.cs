@@ -26,6 +26,8 @@ public sealed class WidgetManager : IDisposable
     private string? _lastErrorText;
     private DateTime _popupDeactivatedUtc = DateTime.MinValue;
     private CancellationTokenSource? _weatherCts;
+    private TaskbarInterop.WinEventDelegate? _foregroundHookCallback;
+    private IntPtr _foregroundHook;
     private bool _disposed;
 
     private WeatherPopupWindow? _popupWindow;
@@ -51,7 +53,7 @@ public sealed class WidgetManager : IDisposable
         };
         _weatherTimer.Tick += async (_, _) => await RefreshWeatherAsync();
 
-        _syncTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+        _syncTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
         _syncTimer.Tick += (_, _) => SyncTaskbars();
     }
 
@@ -61,7 +63,41 @@ public sealed class WidgetManager : IDisposable
         _clockTimer.Start();
         _weatherTimer.Start();
         _syncTimer.Start();
+
+        _foregroundHookCallback = OnForegroundChanged;
+        _foregroundHook = TaskbarInterop.SetWinEventHook(
+            TaskbarInterop.EVENT_SYSTEM_FOREGROUND,
+            TaskbarInterop.EVENT_SYSTEM_FOREGROUND,
+            IntPtr.Zero,
+            _foregroundHookCallback,
+            0,
+            0,
+            TaskbarInterop.WINEVENT_OUTOFCONTEXT | TaskbarInterop.WINEVENT_SKIPOWNPROCESS);
+
         _ = RefreshWeatherAsync();
+    }
+
+    private void OnForegroundChanged(
+        IntPtr hWinEventHook,
+        uint eventType,
+        IntPtr hwnd,
+        int idObject,
+        int idChild,
+        uint dwEventThread,
+        uint dwmsEventTime)
+    {
+        if (_disposed)
+            return;
+
+        SyncTaskbars();
+        _ = DelayedSyncAsync();
+    }
+
+    private async Task DelayedSyncAsync()
+    {
+        await Task.Delay(120);
+        if (!_disposed)
+            Application.Current?.Dispatcher.BeginInvoke(SyncTaskbars);
     }
 
     private void OnClockTick()
@@ -392,6 +428,11 @@ public sealed class WidgetManager : IDisposable
             return;
 
         _disposed = true;
+        if (_foregroundHook != IntPtr.Zero)
+        {
+            TaskbarInterop.UnhookWinEvent(_foregroundHook);
+            _foregroundHook = IntPtr.Zero;
+        }
         _clockTimer.Stop();
         _weatherTimer.Stop();
         _syncTimer.Stop();

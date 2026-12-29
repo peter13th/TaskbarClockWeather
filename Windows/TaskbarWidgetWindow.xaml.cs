@@ -16,6 +16,8 @@ public partial class TaskbarWidgetWindow : Window
     private bool _isPopupOpen;
     private bool _hiddenForFullscreen;
     private IntPtr _hwnd;
+    private int _lastTargetX = int.MinValue;
+    private int _lastTargetY = int.MinValue;
 
     internal TaskbarInterop.TaskbarInfo LastTaskbarInfo => _lastTaskbarInfo;
 
@@ -112,10 +114,12 @@ public partial class TaskbarWidgetWindow : Window
             return;
         }
 
+        var restored = false;
         if (_hiddenForFullscreen || Visibility != Visibility.Visible)
         {
             _hiddenForFullscreen = false;
             Visibility = Visibility.Visible;
+            restored = true;
         }
 
         var tbHeightDip = tb.Rect.Height / tb.DpiScale;
@@ -128,15 +132,34 @@ public partial class TaskbarWidgetWindow : Window
         var targetX = tb.Rect.Left + offsetXPx;
         var targetY = tb.Rect.Top + Math.Max(0, (tb.Rect.Height - heightPx) / 2);
 
-        var flags = TaskbarInterop.SWP_NOSIZE | TaskbarInterop.SWP_NOACTIVATE | TaskbarInterop.SWP_NOOWNERZORDER;
+        var positionChanged = targetX != _lastTargetX || targetY != _lastTargetY;
+        var isAbove = TaskbarInterop.IsWindowAbove(_hwnd, tb.Hwnd);
 
-        if (TaskbarInterop.IsWindowAbove(_hwnd, tb.Hwnd))
+        if (!isAbove || restored)
         {
-            TaskbarInterop.SetWindowPos(_hwnd, IntPtr.Zero, targetX, targetY, 0, 0, flags | TaskbarInterop.SWP_NOZORDER);
+            _lastTargetX = targetX;
+            _lastTargetY = targetY;
+            TaskbarInterop.SetWindowPos(
+                _hwnd,
+                TaskbarInterop.HWND_TOPMOST,
+                targetX,
+                targetY,
+                0,
+                0,
+                TaskbarInterop.SWP_NOSIZE | TaskbarInterop.SWP_NOACTIVATE);
         }
-        else
+        else if (positionChanged)
         {
-            TaskbarInterop.SetWindowPos(_hwnd, TaskbarInterop.HWND_TOPMOST, targetX, targetY, 0, 0, flags);
+            _lastTargetX = targetX;
+            _lastTargetY = targetY;
+            TaskbarInterop.SetWindowPos(
+                _hwnd,
+                IntPtr.Zero,
+                targetX,
+                targetY,
+                0,
+                0,
+                TaskbarInterop.SWP_NOSIZE | TaskbarInterop.SWP_NOACTIVATE | TaskbarInterop.SWP_NOZORDER | TaskbarInterop.SWP_NOOWNERZORDER);
         }
     }
 

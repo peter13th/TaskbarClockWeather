@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -18,8 +19,51 @@ internal static class TaskbarInterop
     public const uint SWP_NOACTIVATE = 0x0010;
     public const uint SWP_NOOWNERZORDER = 0x0200;
 
+    public const uint EVENT_SYSTEM_FOREGROUND = 0x0003;
+    public const uint WINEVENT_OUTOFCONTEXT = 0x0000;
+    public const uint WINEVENT_SKIPOWNPROCESS = 0x0002;
+
+    private const int DWMWA_CLOAKED = 14;
     private const uint GW_HWNDPREV = 3;
     private const uint MONITOR_DEFAULTTONEAREST = 2;
+
+    private static readonly HashSet<string> IgnoredFullscreenClasses = new(StringComparer.Ordinal)
+    {
+        "Shell_TrayWnd",
+        "Shell_SecondaryTrayWnd",
+        "Progman",
+        "WorkerW",
+        "Windows.UI.Core.CoreWindow",
+        "XamlExplorerHostIslandWindow",
+        "Xaml_WindowedPopupClass",
+        "Shell_InputSwitchTopLevelWindow",
+        "MultitaskingViewFrame",
+        "ForegroundStaging",
+        "NotifyIconOverflowWindow"
+    };
+
+    private static readonly HashSet<string> IgnoredFullscreenProcesses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "explorer",
+        "StartMenuExperienceHost",
+        "SearchHost",
+        "SearchApp",
+        "ShellExperienceHost",
+        "ShellHost",
+        "TextInputHost",
+        "ScreenClippingHost",
+        "Widgets",
+        "WidgetService"
+    };
+
+    public delegate void WinEventDelegate(
+        IntPtr hWinEventHook,
+        uint eventType,
+        IntPtr hwnd,
+        int idObject,
+        int idChild,
+        uint dwEventThread,
+        uint dwmsEventTime);
 
     private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
 
@@ -114,6 +158,40 @@ internal static class TaskbarInterop
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr SetWinEventHook(
+        uint eventMin,
+        uint eventMax,
+        IntPtr hmodWinEventProc,
+        WinEventDelegate lpfnWinEventProc,
+        uint idProcess,
+        uint idThread,
+        uint dwFlags);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool UnhookWinEvent(IntPtr hWinEventHook);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmGetWindowAttribute(
+        IntPtr hwnd,
+        int dwAttribute,
+        out int pvAttribute,
+        int cbAttribute);
+
+    private static bool IsWindowCloaked(IntPtr hwnd)
+    {
+        try
+        {
+            return DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, out var cloaked, sizeof(int)) == 0
+                && cloaked != 0;
+        }
+        catch
+        {
+            return false;
+        }
+    }
 
     private static IntPtr GetWindowLongPtrCompat(IntPtr hWnd, int nIndex) =>
         IntPtr.Size == 8 ? GetWindowLongPtr64(hWnd, nIndex) : new IntPtr(GetWindowLong32(hWnd, nIndex));
@@ -224,7 +302,7 @@ internal static class TaskbarInterop
             return false;
 
         var fg = GetForegroundWindow();
-        if (fg == IntPtr.Zero || !IsWindowVisible(fg))
+        if (fg == IntPtr.Zero || !IsWindowVisible(fg) || IsWindowCloaked(fg))
             return false;
 
         GetWindowThreadProcessId(fg, out var fgPid);
@@ -233,11 +311,18 @@ internal static class TaskbarInterop
 
         var classBuilder = new StringBuilder(64);
         var len = GetClassName(fg, classBuilder, classBuilder.Capacity);
-        if (len > 0)
+        if (len > 0 && IgnoredFullscreenClasses.Contains(classBuilder.ToString()))
+            return false;
+
+        try
         {
-            var className = classBuilder.ToString();
-            if (className is "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" or "Progman" or "WorkerW" or "Windows.UI.Core.CoreWindow")
+            using var proc = Process.GetProcessById((int)fgPid);
+            if (IgnoredFullscreenProcesses.Contains(proc.ProcessName))
                 return false;
+        }
+        catch
+        {
+            // Ignore process lookup errors (e.g., exited or restricted process).
         }
 
         if (!GetWindowRect(fg, out var fgRect))
