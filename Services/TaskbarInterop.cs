@@ -11,7 +11,9 @@ internal static class TaskbarInterop
     public const int WS_EX_NOACTIVATE = 0x08000000;
     public const int WS_EX_APPWINDOW = 0x00040000;
 
+    public static readonly IntPtr HWND_TOP = IntPtr.Zero;
     public static readonly IntPtr HWND_TOPMOST = new(-1);
+    public static readonly IntPtr HWND_NOTOPMOST = new(-2);
 
     public const uint SWP_NOSIZE = 0x0001;
     public const uint SWP_NOMOVE = 0x0002;
@@ -276,6 +278,29 @@ internal static class TaskbarInterop
 
         monitorRect = info.rcMonitor;
         return true;
+    }
+
+    public static void BringAboveTaskbar(IntPtr hwnd, IntPtr taskbarHwnd, int x, int y, bool allowTopmostReset)
+    {
+        if (hwnd == IntPtr.Zero || taskbarHwnd == IntPtr.Zero)
+            return;
+
+        const uint moveFlags = SWP_NOSIZE | SWP_NOACTIVATE;
+
+        // First try HWND_TOP, which promotes an already-topmost window above sibling topmost windows.
+        SetWindowPos(hwnd, HWND_TOP, x, y, 0, 0, moveFlags);
+        if (IsWindowAbove(hwnd, taskbarHwnd))
+            return;
+
+        SetWindowPos(hwnd, HWND_TOPMOST, x, y, 0, 0, moveFlags);
+        SetWindowPos(hwnd, HWND_TOP, x, y, 0, 0, moveFlags);
+        if (IsWindowAbove(hwnd, taskbarHwnd) || !allowTopmostReset)
+            return;
+
+        // Fallback: cycle NOTOPMOST -> TOPMOST -> TOP to force Windows to re-insert at top of topmost band.
+        SetWindowPos(hwnd, HWND_NOTOPMOST, x, y, 0, 0, moveFlags | SWP_NOMOVE);
+        SetWindowPos(hwnd, HWND_TOPMOST, x, y, 0, 0, moveFlags);
+        SetWindowPos(hwnd, HWND_TOP, x, y, 0, 0, moveFlags);
     }
 
     public static bool IsWindowAbove(IntPtr target, IntPtr other)

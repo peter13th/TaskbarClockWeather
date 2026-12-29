@@ -18,6 +18,7 @@ public partial class TaskbarWidgetWindow : Window
     private IntPtr _hwnd;
     private int _lastTargetX = int.MinValue;
     private int _lastTargetY = int.MinValue;
+    private DateTime _lastTopmostResetUtc = DateTime.MinValue;
 
     internal TaskbarInterop.TaskbarInfo LastTaskbarInfo => _lastTaskbarInfo;
 
@@ -139,14 +140,10 @@ public partial class TaskbarWidgetWindow : Window
         {
             _lastTargetX = targetX;
             _lastTargetY = targetY;
-            TaskbarInterop.SetWindowPos(
-                _hwnd,
-                TaskbarInterop.HWND_TOPMOST,
-                targetX,
-                targetY,
-                0,
-                0,
-                TaskbarInterop.SWP_NOSIZE | TaskbarInterop.SWP_NOACTIVATE);
+            var allowReset = (DateTime.UtcNow - _lastTopmostResetUtc).TotalMilliseconds >= 500;
+            TaskbarInterop.BringAboveTaskbar(_hwnd, tb.Hwnd, targetX, targetY, allowReset);
+            if (allowReset && !TaskbarInterop.IsWindowAbove(_hwnd, tb.Hwnd))
+                _lastTopmostResetUtc = DateTime.UtcNow;
         }
         else if (positionChanged)
         {
