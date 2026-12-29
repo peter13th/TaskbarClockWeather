@@ -5,18 +5,23 @@ namespace TaskbarClockWeather.Services;
 
 public static class CityTimeService
 {
-    public static DateTime GetLocalTime(CityInfo city, int? fallbackUtcOffsetSeconds = null)
+    public static DateTime GetLocalTime(CityInfo city, int? fallbackUtcOffsetSeconds = null) =>
+        ConvertUtcToCityTime(DateTime.UtcNow, city, fallbackUtcOffsetSeconds);
+
+    public static DateTime ConvertUtcToCityTime(DateTime utcTime, CityInfo city, int? fallbackUtcOffsetSeconds = null)
     {
+        var utc = utcTime.Kind == DateTimeKind.Utc ? utcTime : DateTime.SpecifyKind(utcTime, DateTimeKind.Utc);
+
         if (!string.IsNullOrWhiteSpace(city.Timezone))
         {
             if (TryResolveTimeZone(city.Timezone, out var tz))
-                return TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, tz);
+                return TimeZoneInfo.ConvertTimeFromUtc(utc, tz);
         }
 
         if (fallbackUtcOffsetSeconds.HasValue)
-            return DateTime.UtcNow.AddSeconds(fallbackUtcOffsetSeconds.Value);
+            return utc.AddSeconds(fallbackUtcOffsetSeconds.Value);
 
-        return DateTime.Now;
+        return utc.ToLocalTime();
     }
 
     public static string FormatTime(DateTime localTime) =>

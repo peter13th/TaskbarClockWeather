@@ -133,7 +133,9 @@ public partial class WeatherPopupWindow : Window
             WindValue.Text = $"{_weather.WindSpeedMs.ToString("0.0", CultureInfo.InvariantCulture)} m/s";
             HumidityValue.Text = $"{_weather.Humidity}%";
 
-            var updatedLocal = _weather.FetchedAtUtc.ToLocalTime();
+            var updatedCityTime = CityTimeService.ConvertUtcToCityTime(
+                _weather.FetchedAtUtc, _settings.SelectedCity, _weather.UtcOffsetSeconds);
+            var updatedText = CityTimeService.FormatTime(updatedCityTime);
             if (_isRefreshing)
             {
                 StatusText.Text = "Updating...";
@@ -141,12 +143,12 @@ public partial class WeatherPopupWindow : Window
             }
             else if (!string.IsNullOrWhiteSpace(_errorText))
             {
-                StatusText.Text = $"{_errorText} (as of {updatedLocal:HH:mm})";
+                StatusText.Text = $"{_errorText} (as of {updatedText})";
                 StatusText.Visibility = Visibility.Visible;
             }
             else
             {
-                StatusText.Text = $"Updated at {updatedLocal:HH:mm}";
+                StatusText.Text = $"Updated at {updatedText}";
                 StatusText.Visibility = Visibility.Visible;
             }
         }
